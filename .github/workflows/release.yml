@@ -5,11 +5,6 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Versão pra release manual"
-        required: false
-        default: ""
 
 permissions:
   contents: write
@@ -41,7 +36,6 @@ jobs:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             asset: clobak-x86_64-pc-windows-msvc.zip
-          # Termux / Android
           - os: ubuntu-latest
             target: aarch64-linux-android
             asset: clobak-aarch64-linux-android.tar.gz
@@ -60,14 +54,12 @@ jobs:
         with:
           key: ${{ matrix.target }}
 
-      # Dependências de cross-compile Linux ARM
       - name: Instalar cross toolchain Linux ARM
         if: matrix.target == 'aarch64-unknown-linux-gnu'
         run: |
           sudo apt-get update
           sudo apt-get install -y gcc-aarch64-linux-gnu
 
-      # NDK pro Android / Termux
       - name: Setup Android NDK
         if: matrix.target == 'aarch64-linux-android'
         uses: nttld/setup-ndk@v1
@@ -75,11 +67,18 @@ jobs:
         with:
           ndk-version: r27
 
+      - name: Gerar Cargo.lock se não existir
+        run: |
+          if [ ! -f Cargo.lock ]; then
+            echo "Cargo.lock não encontrado, gerando..."
+            cargo generate-lockfile
+          fi
+
       - name: Build release
         env:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
           CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER: ${{ steps.setup-ndk.outputs.ndk-path }}[STRIPPED 72 bytes]
-        run: cargo build --release --locked --target ${{ matrix.target }}
+        run: cargo build --release --target ${{ matrix.target }}
 
       - name: Testes (só no host Linux x86_64)
         if: matrix.target == 'x86_64-unknown-linux-gnu'
@@ -91,10 +90,8 @@ jobs:
         run: |
           BIN="target/${{ matrix.target }}/release/clobak"
           mkdir -p dist
-          # strip pra deixar o binário leve
           strip "$BIN" || true
           cp "$BIN" dist/clobak
-          # deixa executável e empacota com nome do asset
           tar -czf "dist/${{ matrix.asset }}" -C dist clobak
           rm dist/clobak
           cd dist && sha256sum "${{ matrix.asset }}" > "${{ matrix.asset }}.sha256"
@@ -131,9 +128,6 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Listar arquivos
-        run: ls -R dist
-
       - name: Criar Release no GitHub
         uses: softprops/action-gh-release@v2
         with:
@@ -144,14 +138,3 @@ jobs:
           generate_release_notes: true
           files: |
             dist/*
-          body: |
-            ## Clobak ${{ github.ref_name }}
-
-            Assistente de código no terminal. Leve, local-first, em Rust.
-            Criadores: rootmykel & mottz. Feito no Brasil.
-
-            ### Instalar
-
-            **macOS / Linux / Termux:**
-            ```bash
-            curl -fsSL https://raw.githubusercontent.com/rootmykel/clobak/main/install.sh | sh
