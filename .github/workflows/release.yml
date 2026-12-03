@@ -5,6 +5,11 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to release (e.g., v1.0.0). Required for manual dispatch."
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -43,6 +48,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Garante histórico completo e tags disponíveis (essencial para versão e para o release)
+          fetch-depth: 0
+          # Se for workflow_dispatch, faz checkout da tag informada; senão usa a ref que disparou o evento
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref }}
 
       - name: Instalar Rust
         uses: dtolnay/rust-toolchain@stable
@@ -52,7 +62,9 @@ jobs:
       - name: Cache do Cargo
         uses: Swatinem/rust-cache@v2
         with:
-          key: ${{ matrix.target }}
+          # A action já gera chaves específicas por plataforma/target.
+          # Fornecer 'key' pode conflitar com essa lógica e reduzir a eficácia do cache.
+          workspaces: ". -> target"
 
       - name: Instalar cross toolchain Linux ARM
         if: matrix.target == 'aarch64-unknown-linux-gnu'
@@ -133,6 +145,8 @@ jobs:
     name: Publicar Release
     needs: build
     runs-on: ubuntu-latest
+    # Garante que o release só ocorra em push de tag ou em dispatch manual com tag válida
+    if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
     steps:
       - name: Baixar todos os artifacts
         uses: actions/download-artifact@v4
@@ -143,8 +157,9 @@ jobs:
       - name: Criar Release no GitHub
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
-          name: Clobak ${{ github.ref_name }}
+          # Usa a tag do input no dispatch manual, ou github.ref_name no push de tag
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          name: Clobak ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
           draft: false
           prerelease: false
           generate_release_notes: true
