@@ -6,7 +6,6 @@ description = "Lightweight, local-first terminal coding assistant. Sign in with 
 authors = ["rootmykel", "mottz"]
 license = "MIT"
 repository = "https://github.com/rootmykel/clobak"
-homepage = "https://github.com/rootmykel/clobak"
 keywords = ["cli", "ai", "coding-assistant", "openrouter", "terminal"]
 categories = ["command-line-utilities"]
 
@@ -23,7 +22,7 @@ opt-level = 3
 [dependencies]
 anyhow = "1.0"
 base64 = "0.22"
-clap = { version = "4.5", features = ["derive", "cargo"] }
+clap = { version = "4.5", features = ["derive", "env", "cargo"] }
 dirs = "6.0"
 futures-util = "0.3"
 open = "5.3"
