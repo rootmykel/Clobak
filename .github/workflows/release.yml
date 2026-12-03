@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Versão pra release manual, ex: v0.1.0"
+        description: "Versão pra release manual"
         required: false
         default: ""
 
