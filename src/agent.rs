@@ -10,12 +10,18 @@ Keep answers short unless the user asks for detail. Use markdown code blocks."#.
 }
 
 pub async fn run_tool_call(call: &ToolCall) -> String {
-    let args: serde_json::Value = serde_json::from_str(&call.function.arguments).unwrap_or(serde_json::json!({}));
+    let args: serde_json::Value = serde_json::from_str(&call.function.arguments)
+        .unwrap_or(serde_json::json!({}));
     let get = |k: &str| args[k].as_str().unwrap_or("").to_string();
     match call.function.name.as_str() {
         "read_file" => tools::read_file(&get("path")).unwrap_or_else(|e| format!("Error: {e}")),
         "list_files" => tools::list_files(&get("path")).unwrap_or_else(|e| format!("Error: {e}")),
-        "search_code" => tools::search_code(&get("query"), if get("path").is_empty() { "." } else { &get("path") }).unwrap_or_else(|e| format!("Error: {e}")),
+        "search_code" => {
+            let query = get("query");
+            let path_owned = get("path");
+            let path: &str = if path_owned.is_empty() { "." } else { &path_owned };
+            tools::search_code(&query, path).unwrap_or_else(|e| format!("Error: {e}"))
+        }
         other => format!("Unknown tool: {other}"),
     }
 }
@@ -33,7 +39,10 @@ pub async fn ask(client: &Client, user_text: &str) -> Result<String> {
         messages.push(ChatMessage { role: "assistant".to_string(), content: text });
         for call in &tool_calls {
             let out = run_tool_call(call).await;
-            messages.push(ChatMessage { role: "tool".to_string(), content: format!("Tool {} result:\n{out}", call.function.name) });
+            messages.push(ChatMessage {
+                role: "tool".to_string(),
+                content: format!("Tool {} result:\n{out}", call.function.name),
+            });
         }
     }
     let (text, _) = client.chat_once(messages).await?;
