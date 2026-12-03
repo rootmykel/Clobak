@@ -1,13 +1,18 @@
 use clap::{Parser, Subcommand};
 
 #[derive(Parser, Debug)]
-#[command(name = "clobak", version, about = "Lightweight, local-first terminal coding assistant - by rootmykel & mottz")]
+#[command(
+    name = "clobak",
+    version,
+    about = "Lightweight, local-first terminal coding assistant - by rootmykel & mottz"
+)]
 pub struct Cli {
     /// Prompt to send in one shot. If empty, opens interactive chat.
+    #[arg(value_name = "PROMPT")]
     pub prompt: Option<String>,
 
     /// Model to use, e.g. openrouter/auto, anthropic/claude-sonnet-4.5
-    #[arg(short, long, global = true, env = "CLOBAK_MODEL")]
+    #[arg(short, long, global = true, env = "CLOBAK_MODEL", value_name = "MODEL")]
     pub model: Option<String>,
 
     /// Don't show the splash screen
@@ -29,6 +34,7 @@ pub enum Commands {
     /// Ask a single question and exit
     Ask {
         /// Question / task
+        #[arg(value_name = "PROMPT")]
         prompt: String,
     },
     /// Sign in with your OpenRouter account (PKCE, browser flow). No API key copy-paste needed.
@@ -56,7 +62,10 @@ pub enum Commands {
 #[derive(Subcommand, Debug)]
 pub enum ConfigAction {
     /// Set default model
-    Model { model: String },
+    Model {
+        #[arg(value_name = "MODEL")]
+        model: String,
+    },
     /// Show config file path
     Path,
 }
