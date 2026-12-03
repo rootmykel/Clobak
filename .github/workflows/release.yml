@@ -8,7 +8,7 @@ on:
     inputs:
       tag:
         description: "Tag a ser publicada (ex.: v0.2.0). Obrigatório no dispatch manual."
-        required: true
+        required: false
         type: string
 
 permissions:
