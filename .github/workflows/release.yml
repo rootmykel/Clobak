@@ -1,0 +1,157 @@
+name: Release Clobak
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versão pra release manual, ex: v0.1.0"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  PROJECT: clobak
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            asset: clobak-aarch64-apple-darwin.tar.gz
+          - os: macos-13
+            target: x86_64-apple-darwin
+            asset: clobak-x86_64-apple-darwin.tar.gz
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            asset: clobak-x86_64-unknown-linux-gnu.tar.gz
+          - os: ubuntu-latest
+            target: aarch64-unknown-linux-gnu
+            asset: clobak-aarch64-unknown-linux-gnu.tar.gz
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            asset: clobak-x86_64-pc-windows-msvc.zip
+          # Termux / Android
+          - os: ubuntu-latest
+            target: aarch64-linux-android
+            asset: clobak-aarch64-linux-android.tar.gz
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Instalar Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache do Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      # Dependências de cross-compile Linux ARM
+      - name: Instalar cross toolchain Linux ARM
+        if: matrix.target == 'aarch64-unknown-linux-gnu'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu
+
+      # NDK pro Android / Termux
+      - name: Setup Android NDK
+        if: matrix.target == 'aarch64-linux-android'
+        uses: nttld/setup-ndk@v1
+        id: setup-ndk
+        with:
+          ndk-version: r27
+
+      - name: Build release
+        env:
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+          CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER: ${{ steps.setup-ndk.outputs.ndk-path }}[STRIPPED 72 bytes]
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Testes (só no host Linux x86_64)
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        run: cargo test --release --target ${{ matrix.target }}
+
+      - name: Empacotar (Linux / macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          BIN="target/${{ matrix.target }}/release/clobak"
+          mkdir -p dist
+          # strip pra deixar o binário leve
+          strip "$BIN" || true
+          cp "$BIN" dist/clobak
+          # deixa executável e empacota com nome do asset
+          tar -czf "dist/${{ matrix.asset }}" -C dist clobak
+          rm dist/clobak
+          cd dist && sha256sum "${{ matrix.asset }}" > "${{ matrix.asset }}.sha256"
+          ls -lh dist/
+
+      - name: Empacotar (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $BIN = "target/${{ matrix.target }}/release/clobak.exe"
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item $BIN dist/clobak.exe
+          Compress-Archive -Path dist/clobak.exe -DestinationPath "dist/${{ matrix.asset }}"
+          Remove-Item dist/clobak.exe
+          $hash = (Get-FileHash "dist/${{ matrix.asset }}" -Algorithm SHA256).Hash.ToLower()
+          "$hash  ${{ matrix.asset }}" | Out-File -Encoding ascii "dist/${{ matrix.asset }}.sha256"
+          Get-ChildItem dist/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: Publicar Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar todos os artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Listar arquivos
+        run: ls -R dist
+
+      - name: Criar Release no GitHub
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Clobak ${{ github.ref_name }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          files: |
+            dist/*
+          body: |
+            ## Clobak ${{ github.ref_name }}
+
+            Assistente de código no terminal. Leve, local-first, em Rust.
+            Criadores: rootmykel & mottz. Feito no Brasil.
+
+            ### Instalar
+
+            **macOS / Linux / Termux:**
+            ```bash
+            curl -fsSL https://raw.githubusercontent.com/rootmykel/clobak/main/install.sh | sh

@@ -1,0 +1,39 @@
+[package]
+name = "clobak"
+version = "0.1.0"
+edition = "2021"
+description = "Lightweight, local-first terminal coding assistant. Sign in with OpenRouter, stay in the terminal."
+authors = ["rootmykel", "mottz"]
+license = "MIT"
+repository = "https://github.com/rootmykel/clobak"
+homepage = "https://github.com/rootmykel/clobak"
+keywords = ["cli", "ai", "coding-assistant", "openrouter", "terminal"]
+categories = ["command-line-utilities"]
+
+[[bin]]
+name = "clobak"
+path = "src/main.rs"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+opt-level = 3
+
+[dependencies]
+anyhow = "1.0"
+base64 = "0.22"
+clap = { version = "4.5", features = ["derive", "cargo"] }
+dirs = "6.0"
+futures-util = "0.3"
+open = "5.3"
+rand = "0.8"
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
+rustyline = "14.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+tokio = { version = "1.43", features = ["full"] }
+toml = "0.8"
+url = "2.5"
+walkdir = "2.5"

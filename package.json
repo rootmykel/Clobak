@@ -1,0 +1,1 @@
+{"bin":{"clobak":"bin/clobak.js"},"cpu":["x64","arm64"],"description":"Lightweight, local-first terminal coding assistant - sign in with OpenRouter. By rootmykel & mottz.","license":"MIT","name":"clobak","os":["darwin","linux","win32"],"repository":"https://github.com/rootmykel/clobak","scripts":{"postinstall":"node scripts/npm-install.js"},"version":"0.1.0"}
