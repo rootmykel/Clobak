@@ -64,6 +64,7 @@ jobs:
 
       - name: Instalar cross toolchain Linux ARM
         if: matrix.target == 'aarch64-unknown-linux-gnu'
+        shell: bash
         run: |
           sudo apt-get update
           sudo apt-get install -y gcc-aarch64-linux-gnu
@@ -77,6 +78,7 @@ jobs:
 
       - name: Exportar CC do Android
         if: matrix.target == 'aarch64-linux-android'
+        shell: bash
         env:
           ANDROID_API: "24"
         run: |
@@ -94,6 +96,7 @@ jobs:
           ls "$NDK_BIN/aarch64-linux-android${ANDROID_API}-clang"
 
       - name: Gerar Cargo.lock se não existir
+        shell: bash
         run: |
           if [ ! -f Cargo.lock ]; then
             echo "Cargo.lock não encontrado, gerando..."
@@ -101,12 +104,14 @@ jobs:
           fi
 
       - name: Build release
+        shell: bash
         env:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
         run: cargo build --release --target ${{ matrix.target }}
 
       - name: Testes
         if: matrix.target == 'x86_64-unknown-linux-gnu'
+        shell: bash
         run: cargo test --release --target ${{ matrix.target }}
 
       - name: Empacotar Linux macOS Android
